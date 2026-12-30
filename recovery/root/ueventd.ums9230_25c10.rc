@@ -12,3 +12,6 @@
 
 # Reactivation lock
 /dev/block/by-name/steady    0660    system    system
+# Touchscreen input nodes (chipone/jadard/novatek/gcore, built-in drivers)
+/dev/input/*              0660   root       input
+/dev/v4l-touch*           0660   root       input
