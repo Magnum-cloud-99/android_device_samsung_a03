@@ -1,0 +1,53 @@
+name: Temporary release v1.0.0
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifact from build run
+        uses: actions/download-artifact@v4
+        with:
+          name: TWRP-A03-SM-A035F-CYG1
+          run-id: 52756840659
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifact
+      - name: Create pre-release v1.0.0
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          ls -lhR artifact
+          test -f artifact/TWRP-A03-SM-A035F-CYG1.tar
+          cat > notes.md <<'EOF'
+          ## ⚠️ NOT TESTED ON A REAL DEVICE
+
+          This build has **NOT been tested on a real phone**. Touch input, backup, restore, and decryption are **not proven to work**. Treat this as an experimental pre-release.
+
+          ## Compatibility
+
+          - **Only for Samsung Galaxy A03 SM-A035F**
+          - **Only for firmware A035FXXS9CYG1, binary 9**
+          - Do not flash this on another model, variant, or firmware/binary version.
+
+          ## Requirements and warnings
+
+          - The **bootloader must be unlocked**. Unlocking the bootloader **wipes all data** on the phone.
+          - **Make a full backup first — this is mandatory.** Do not proceed without a backup of everything important.
+          - Flash with **Odin on a PC**, placing the TWRP file (`TWRP-A03-SM-A035F-CYG1.tar`) in the **AP** slot.
+          - **Way back:** if anything goes wrong, restore the stock recovery / reflash the stock firmware for SM-A035F A035FXXS9CYG1 (binary 9).
+          - **Brick risk is entirely your own.** Flashing custom recovery can brick your device; no one else is responsible for damage, data loss, or a device that no longer boots.
+
+          ## About this build
+
+          - Built from the successful GitHub Actions run: https://github.com/Magnum-cloud-99/android_device_samsung_a03/actions/runs/52756840659
+          - Artifact: `TWRP-A03-SM-A035F-CYG1` (55.6 MB). The attached `TWRP-A03-SM-A035F-CYG1.tar` and `SHA256SUMS.txt` come from that artifact.
+          - This is an **unofficial** build. It is **not an official TeamWin TWRP release** and is not endorsed by TeamWin.
+          EOF
+          gh release create v1.0.0 artifact/TWRP-A03-SM-A035F-CYG1.tar artifact/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "TWRP Samsung Galaxy A03 SM-A035F CYG1 v1.0.0" --notes-file notes.md --prerelease
