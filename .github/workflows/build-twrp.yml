@@ -1,0 +1,69 @@
+name: Build TWRP A03
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout device tree
+        uses: actions/checkout@v4
+        with:
+          path: device-tree
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache
+          df -h
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git-core gnupg flex bison build-essential zip curl \
+            zlib1g-dev gcc-multilib g++-multilib libc6-dev-i386 libncurses5 \
+            lib32ncurses5-dev x11proto-core-dev libx11-dev lib32z1-dev \
+            libgl1-mesa-dev libxml2-utils xsltproc unzip fontconfig \
+            python3 bc cpio lz4
+          mkdir -p ~/bin
+          curl -s https://storage.googleapis.com/git-repo-downloads/repo > ~/bin/repo
+          chmod a+x ~/bin/repo
+          git config --global user.email "builder@localhost"
+          git config --global user.name "TWRP Builder"
+          git config --global color.ui false
+
+      - name: Sync TWRP minimal manifest (twrp-12.1)
+        run: |
+          mkdir twrp && cd twrp
+          ~/bin/repo init --depth=1 -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git -b twrp-12.1
+          ~/bin/repo sync -c -j4 --force-sync --no-clone-bundle --no-tags
+
+      - name: Place device tree
+        run: |
+          mkdir -p twrp/device/samsung
+          cp -r device-tree twrp/device/samsung/a03
+          rm -rf twrp/device/samsung/a03/.github twrp/device/samsung/a03/.git
+
+      - name: Build recovery image
+        run: |
+          cd twrp
+          export ALLOW_MISSING_DEPENDENCIES=true
+          source build/envsetup.sh
+          lunch twrp_a03-eng
+          mka recoveryimage -j4
+
+      - name: Package Odin tar
+        run: |
+          mkdir -p out
+          cp twrp/out/target/product/a03/recovery.img out/recovery.img
+          ls -lh out/recovery.img
+          cd out && tar -H ustar -cf TWRP-A03-SM-A035F-CYG1.tar recovery.img
+          sha256sum recovery.img TWRP-A03-SM-A035F-CYG1.tar > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TWRP-A03-SM-A035F-CYG1
+          path: out/
